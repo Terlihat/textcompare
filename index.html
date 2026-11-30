@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TextCompare — Bandingkan HTML &amp; Teks Online</title>
+
+  <!-- Favicon default dari file lokal (otomatis terbaca di GitHub Pages) -->
+  <link id="app-favicon" rel="icon" type="image/x-icon" href="./favicon.ico" />
+
+  <!-- Tipografi Modern: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
+          },
+          colors: {
+            classic: {
+              bg: '#F7F8FA',
+              panel: '#FFFFFF',
+              border: '#E2E6EC',
+              text: '#1F2937',
+              muted: '#64748B',
+              primary: '#2B5B84',
+              primaryHover: '#224A6D',
+              secondary: '#334155',
+            },
+            darkui: {
+              bg: '#111318',
+              panel: '#181B22',
+              panelAlt: '#1E222B',
+              border: '#2A2F3A',
+              text: '#E5E7EB',
+              muted: '#94A3B8',
+              primary: '#3B76A8',
+              primaryHover: '#4A89BF',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Variabel warna Classic Modern untuk konsistensi Light & Dark */
+    :root {
+      --bg-app: #F7F8FA;
+      --bg-panel: #FFFFFF;
+      --bg-subtle: #F1F4F8;
+      --border-color: #E2E6EC;
+      --text-main: #1F2937;
+      --text-muted: #64748B;
+
+      /* Warna Diff Mode Terang (Lembut & Profesional) */
+      --diff-del-bg: #FEF2F2;
+      --diff-del-gutter: #FEE2E2;
+      --diff-del-text: #991B1B;
+      --diff-del-word: #FECACA;
+
+      --diff-add-bg: #F0FDF4;
+      --diff-add-gutter: #DCFCE7;
+      --diff-add-text: #166534;
+      --diff-add-word: #BBF7D0;
+
+      --diff-mod-bg: #FFFBEB;
+      --diff-empty-bg: #F8FAFC;
+      --diff-active-ring: #2B5B84;
+    }
+
+    html.dark {
+      --bg-app: #111318;
+      --bg-panel: #181B22;
+      --bg-subtle: #1E222B;
+      --border-color: #2A2F3A;
+      --text-main: #E5E7EB;
+      --text-muted: #94A3B8;
+
+      /* Warna Diff Mode Gelap (Nyaman di mata) */
+      --diff-del-bg: rgba(220, 38, 38, 0.14);
+      --diff-del-gutter: rgba(220, 38, 38, 0.24);
+      --diff-del-text: #FCA5A5;
+      --diff-del-word: rgba(239, 68, 68, 0.36);
+
+      --diff-add-bg: rgba(22, 163, 74, 0.14);
+      --diff-add-gutter: rgba(22, 163, 74, 0.24);
+      --diff-add-text: #86EFAC;
+      --diff-add-word: rgba(34, 197, 94, 0.36);
+
+      --diff-mod-bg: rgba(217, 119, 6, 0.12);
+      --diff-empty-bg: #14171D;
+      --diff-active-ring: #60A5FA;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Scrollbar halus */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.3);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.5);
+    }
+
+    /* Editor dengan nomor baris tersinkronisasi */
+    .code-editor-wrap {
+      display: flex;
+      position: relative;
+      height: 360px;
+      background-color: var(--bg-panel);
+      overflow: hidden;
+    }
+
+    .line-numbers {
+      width: 48px;
+      flex-shrink: 0;
+      padding: 12px 8px 12px 4px;
+      text-align: right;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      background-color: var(--bg-subtle);
+      border-right: 1px solid var(--border-color);
+      user-select: none;
+      overflow: hidden;
+      white-space: pre;
+    }
+
+    .code-textarea {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      padding: 12px;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-main);
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: none;
+      white-space: pre;
+      overflow: auto;
+      tab-size: 2;
+    }
+
+    /* Diff Viewer Styling */
+    .diff-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 12.5px;
+      line-height: 1.6;
+      table-layout: fixed;
+    }
+
+    .diff-row-del {
+      background-color: var(--diff-del-bg);
+    }
+    .diff-row-del .diff-gutter {
+      background-color: var(--diff-del-gutter);
+      color: var(--diff-del-text);
+    }
+
+    .diff-row-add {
+      background-color: var(--diff-add-bg);
+    }
+    .diff-row-add .diff-gutter {
+      background-color: var(--diff-add-gutter);
+      color: var(--diff-add-text);
+    }
+
+    .diff-row-empty {
+      background-color: var(--diff-empty-bg);
+    }
+
+    .diff-gutter {
+      width: 46px;
+      min-width: 46px;
+      padding: 2px 8px;
+      text-align: right;
+      color: var(--text-muted);
+      background-color: var(--bg-subtle);
+      border-right: 1px solid var(--border-color);
+      user-select: none;
+      vertical-align: top;
+    }
+
+    .diff-sign {
+      width: 22px;
+      min-width: 22px;
+      padding: 2px 4px;
+      text-align: center;
+      user-select: none;
+      font-weight: 600;
+      vertical-align: top;
+    }
+
+    .diff-code {
+      padding: 2px 10px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      vertical-align: top;
+    }
+
+    .hl-del {
+      background-color: var(--diff-del-word);
+      border-radius: 3px;
+      padding: 0 1px;
+    }
+
+    .hl-add {
+      background-color: var(--diff-add-word);
+      border-radius: 3px;
+      padding: 0 1px;
+    }
+
+    .diff-active-chunk {
+      outline: 2px solid var(--diff-active-ring);
+      outline-offset: -2px;
+    }
+
+    /* Drag & Drop state */
+    .drop-active {
+      border-color: #2B5B84 !important;
+      background-color: rgba(43, 91, 132, 0.06) !important;
+    }
+
+    /* Print / PDF Styling */
+    @media print {
+      header, footer, #toolbar-section, #editor-section, #diff-controls, .no-print {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+        color: #111827 !important;
+      }
+      #diff-result-section {
+        border: none !important;
+        box-shadow: none !important;
+        margin: 0 !important;
+      }
+      .diff-scroll-container {
+        max-height: none !important;
+        overflow: visible !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="sticky top-0 z-30 border-b border-classic-border dark:border-darkui-border bg-classic-panel/95 dark:bg-darkui-panel/95 backdrop-blur-sm">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Identitas & Logo -->
+      <div class="flex items-center gap-3 min-w-0">
+        <a href="./" class="flex items-center gap-2.5 group focus:outline-none">
+          <div class="w-9 h-9 rounded-lg bg-classic-primary dark:bg-darkui-primary text-white flex items-center justify-center shadow-sm shrink-0">
+            <!-- Ikon Logo Sederhana -->
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 3h5v5" />
+              <path d="M8 21H3v-5" />
+              <path d="M21 3l-7 7" />
+              <path d="M3 21l7-7" />
+            </svg>
+          </div>
+          <div class="flex flex-col">
+            <div class="flex items-center gap-2">
+              <span class="text-lg font-bold tracking-tight text-classic-text dark:text-darkui-text">TextCompare</span>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                HTML &amp; Kode
+              </span>
+            </div>
+          </div>
+        </a>
+
+        <!-- Badge Versi Aplikasi (klik untuk Changelog & Next Update) -->
+        <button
+          id="header-version-btn"
+          type="button"
+          title="Lihat Info Versi &amp; Rencana Pembaruan"
+          class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span class="app-version-label">v1.0.0</span>
+        </button>
+      </div>
+
+      <!-- Kontrol Kanan (Tanpa Login/Akun) -->
+      <div class="flex items-center gap-2">
+        <!-- Tombol Riwayat Lokal -->
+        <button
+          id="btn-open-history"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors"
+          title="Riwayat Perbandingan Lokal"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="hidden sm:inline">Riwayat</span>
+          <span id="history-count-badge" class="hidden px-1.5 py-0.2 text-[11px] rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
+        </button>
+
+        <!-- Tombol Pengaturan (Favicon LocalStorage) -->
+        <button
+          id="btn-open-settings"
+          type="button"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-classic-border dark:border-darkui-border transition-colors"
+          title="Pengaturan Favicon &amp; Aplikasi"
+          aria-label="Pengaturan"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+
+        <!-- Toggle Tema Dark/Light Modern -->
+        <button
+          id="btn-theme-toggle"
+          type="button"
+          class="relative inline-flex items-center justify-between w-14 h-8 p-1 rounded-full bg-slate-200 dark:bg-slate-700 border border-classic-border dark:border-darkui-border transition-colors focus:outline-none"
+          title="Ganti Tema Terang / Gelap"
+          aria-label="Ganti Tema"
+        >
+          <span class="sr-only">Ganti Tema</span>
+          <!-- Ikon Matahari -->
+          <svg class="w-4 h-4 text-amber-500 ml-0.5 z-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Ikon Bulan -->
+          <svg class="w-4 h-4 text-slate-500 dark:text-sky-300 mr-0.5 z-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+          <!-- Thumb Switch -->
+          <span id="theme-thumb" class="absolute left-1 top-1 w-6 h-6 rounded-full bg-white dark:bg-slate-900 shadow-sm transform transition-transform duration-200 dark:translate-x-6"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+
+    <!-- Judul Halaman Ringkas -->
+    <section class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-classic-text dark:text-darkui-text">
+          Bandingkan File HTML &amp; Teks Online
+        </h1>
+        <p class="text-sm text-classic-muted dark:text-darkui-muted mt-0.5">
+          Tempel atau unggah dua file HTML/kode untuk melihat setiap perbedaan disorot secara akurat. 100% diproses di browser Anda.
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== TOOLBAR UTAMA ==================== -->
+    <section id="toolbar-section" class="rounded-xl border border-classic-border dark:border-darkui-border bg-classic-panel dark:bg-darkui-panel p-3 sm:p-4 shadow-sm space-y-3">
+      <!-- Baris 1: Aksi Utama -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Tombol Bandingkan (Primer) -->
+          <button
+            id="btn-compare"
+            type="button"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-classic-primary hover:bg-classic-primaryHover dark:bg-darkui-primary dark:hover:bg-darkui-primaryHover shadow-sm transition-colors"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            Bandingkan
+          </button>
+
+          <!-- Tombol Edit Teks (Buka/Ciutkan Editor) -->
+          <button
+            id="btn-toggle-editor"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-classic-text dark:text-darkui-text bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-classic-border dark:border-darkui-border transition-colors"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+            <span id="toggle-editor-label">Edit Teks</span>
+          </button>
+
+          <!-- Tombol Tukar (Swap) -->
+          <button
+            id="btn-swap"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-classic-text dark:text-darkui-text bg-white hover:bg-slate-50 dark:bg-darkui-panelAlt dark:hover:bg-slate-700 border border-classic-border dark:border-darkui-border transition-colors"
+            title="Tukar sisi kiri dan kanan"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+            </svg>
+            Tukar
+          </button>
+
+          <!-- Tombol Format HTML / Kode -->
+          <button
+            id="btn-format"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-classic-text dark:text-darkui-text bg-white hover:bg-slate-50 dark:bg-darkui-panelAlt dark:hover:bg-slate-700 border border-classic-border dark:border-darkui-border transition-colors"
+            title="Rapikan indentasi HTML, XML, atau JSON"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+            </svg>
+            Format HTML
+          </button>
+
+          <!-- Tombol Muat Contoh -->
+          <button
+            id="btn-sample"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-classic-text dark:text-darkui-text bg-white hover:bg-slate-50 dark:bg-darkui-panelAlt dark:hover:bg-slate-700 border border-classic-border dark:border-darkui-border transition-colors"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Muat Contoh
+          </button>
+
+          <!-- Tombol Bersihkan -->
+          <button
+            id="btn-clear-all"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-red-700 dark:text-red-400 bg-red-50/70 hover:bg-red-100 dark:bg-red-950/30 dark:hover:bg-red-950/50 border border-red-200 dark:border-red-900/50 transition-colors"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            Bersihkan
+          </button>
+        </div>
+
+        <!-- Pemilih Bahasa & Mode Tampilan -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5">
+            <label for="lang-select" class="text-xs font-medium text-classic-muted dark:text-darkui-muted">Format:</label>
+            <select
+              id="lang-select"
+              class="px-2.5 py-1.5 rounded-lg text-sm font-medium bg-white dark:bg-darkui-panelAlt text-classic-text dark:text-darkui-text border border-classic-border dark:border-darkui-border focus:outline-none focus:ring-2 focus:ring-classic-primary/30"
+            >
+              <option value="html" selected>HTML</option>
+              <option value="text">Teks Biasa</option>
+              <option value="css">CSS</option>
+              <option value="javascript">JavaScript</option>
+              <option value="json">JSON</option>
+              <option value="xml">XML</option>
+            </select>
+          </div>
+
+          <!-- Toggle Mode Tampilan: Berdampingan vs Sebaris -->
+          <div class="inline-flex rounded-lg border border-classic-border dark:border-darkui-border bg-slate-100 dark:bg-slate-800 p-0.5">
+            <button
+              id="view-side-btn"
+              type="button"
+              class="px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-darkui-panel text-classic-text dark:text-darkui-text shadow-sm transition-all"
+            >
+              Berdampingan
+            </button>
+            <button
+              id="view-inline-btn"
+              type="button"
+              class="px-2.5 py-1 rounded-md text-xs font-medium text-classic-muted dark:text-darkui-muted hover:text-classic-text dark:hover:text-darkui-text transition-all"
+            >
+              Sebaris
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Baris 2: Opsi Perbandingan -->
+      <div class="pt-2.5 border-t border-classic-border dark:border-darkui-border flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none text-classic-text dark:text-darkui-text">
+            <input id="opt-hide-unchanged" type="checkbox" class="rounded border-slate-300 dark:border-slate-600 text-classic-primary focus:ring-classic-primary" />
+            <span>Sembunyikan baris sama</span>
+          </label>
+
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none text-classic-text dark:text-darkui-text">
+            <input id="opt-trim-space" type="checkbox" class="rounded border-slate-300 dark:border-slate-600 text-classic-primary focus:ring-classic-primary" />
+            <span>Abaikan spasi tepi</span>
+          </label>
+
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none text-classic-text dark:text-darkui-text">
+            <input id="opt-ignore-case" type="checkbox" class="rounded border-slate-300 dark:border-slate-600 text-classic-primary focus:ring-classic-primary" />
+            <span>Abaikan huruf besar/kecil</span>
+          </label>
+
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none text-classic-text dark:text-darkui-text">
+            <input id="opt-ignore-blank" type="checkbox" class="rounded border-slate-300 dark:border-slate-600 text-classic-primary focus:ring-classic-primary" />
+            <span>Abaikan baris kosong</span>
+          </label>
+
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none text-classic-text dark:text-darkui-text">
+            <input id="opt-word-diff" type="checkbox" checked class="rounded border-slate-300 dark:border-slate-600 text-classic-primary focus:ring-classic-primary" />
+            <span>Sorot perubahan tingkat kata/karakter</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PANEL EDITOR GANDA ==================== -->
+    <section id="editor-section" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- PANEL KIRI: ASLI -->
+      <div id="dropzone-left" class="rounded-xl border border-classic-border dark:border-darkui-border bg-classic-panel dark:bg-darkui-panel shadow-sm overflow-hidden flex flex-col transition-colors">
+        <div class="px-4 py-2.5 border-b border-classic-border dark:border-darkui-border bg-slate-50/80 dark:bg-darkui-panelAlt flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-400/80 shrink-0"></span>
+            <h2 class="text-sm font-semibold text-classic-text dark:text-darkui-text truncate">HTML / Teks Asli</h2>
+            <span id="filename-left" class="text-xs text-classic-muted dark:text-darkui-muted truncate hidden sm:inline"></span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <label class="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-darkui-panel border border-classic-border dark:border-darkui-border text-classic-text dark:text-darkui-text hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              Unggah File
+              <input id="file-left" type="file" accept=".html,.htm,.txt,.css,.js,.json,.xml,.md" class="hidden" />
+            </label>
+            <button id="copy-left" type="button" class="p-1.5 rounded-md text-classic-muted hover:text-classic-text dark:hover:text-darkui-text hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors" title="Salin teks asli">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+            </button>
+            <button id="clear-left" type="button" class="p-1.5 rounded-md text-classic-muted hover:text-red-600 dark:hover:text-red-400 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors" title="Hapus sisi kiri">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="code-editor-wrap">
+          <div id="lines-left" class="line-numbers" aria-hidden="true">1</div>
+          <textarea
+            id="input-left"
+            class="code-textarea"
+            spellcheck="false"
+            placeholder="Tempel kode HTML / teks asli di sini, atau seret file lokal ke area ini..."
+          ></textarea>
+        </div>
+
+        <div class="px-4 py-1.5 border-t border-classic-border dark:border-darkui-border bg-slate-50/70 dark:bg-darkui-panelAlt flex items-center justify-between text-xs text-classic-muted dark:text-darkui-muted">
+          <span id="stats-left">1 baris &middot; 0 karakter</span>
+          <span>Seret &amp; lepas file didukung</span>
+        </div>
+      </div>
+
+      <!-- PANEL KANAN: DIUBAH -->
+      <div id="dropzone-right" class="rounded-xl border border-classic-border dark:border-darkui-border bg-classic-panel dark:bg-darkui-panel shadow-sm overflow-hidden flex flex-col transition-colors">
+        <div class="px-4 py-2.5 border-b border-classic-border dark:border-darkui-border bg-slate-50/80 dark:bg-darkui-panelAlt flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80 shrink-0"></span>
+            <h2 class="text-sm font-semibold text-classic-text dark:text-darkui-text truncate">HTML / Teks Diubah</h2>
+            <span id="filename-right" class="text-xs text-classic-muted dark:text-darkui-muted truncate hidden sm:inline"></span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <label class="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-darkui-panel border border-classic-border dark:border-darkui-border text-classic-text dark:text-darkui-text hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              Unggah File
+              <input id="file-right" type="file" accept=".html,.htm,.txt,.css,.js,.json,.xml,.md" class="hidden" />
+            </label>
+            <button id="copy-right" type="button" class="p-1.5 rounded-md text-classic-muted hover:text-classic-text dark:hover:text-darkui-text hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors" title="Salin teks diubah">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+            </button>
+            <button id="clear-right" type="button" class="p-1.5 rounded-md text-classic-muted hover:text-red-600 dark:hover:text-red-400 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors" title="Hapus sisi kanan">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="code-editor-wrap">
+          <div id="lines-right" class="line-numbers" aria-hidden="true">1</div>
+          <textarea
+            id="input-right"
+            class="code-textarea"
+            spellcheck="false"
+            placeholder="Tempel kode HTML / teks yang diubah di sini, atau seret file lokal ke area ini..."
+          ></textarea>
+        </div>
+
+        <div class="px-4 py-1.5 border-t border-classic-border dark:border-darkui-border bg-slate-50/70 dark:bg-darkui-panelAlt flex items-center justify-between text-xs text-classic-muted dark:text-darkui-muted">
+          <span id="stats-right">1 baris &middot; 0 karakter</span>
+          <span>Seret &amp; lepas file didukung</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== HASIL PERBANDINGAN (DIFF VIEWER) ==================== -->
+    <section id="diff-result-section" class="hidden rounded-xl border border-classic-border dark:border-darkui-border bg-classic-panel dark:bg-darkui-panel shadow-sm overflow-hidden">
+      <!-- Bar Ringkasan & Navigasi Perubahan -->
+      <div id="diff-controls" class="px-4 py-3 border-b border-classic-border dark:border-darkui-border bg-slate-50/90 dark:bg-darkui-panelAlt flex flex-wrap items-center justify-between gap-3">
+        <!-- Ringkasan Statistik -->
+        <div class="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+          <span class="font-semibold text-classic-text dark:text-darkui-text">Hasil Perbandingan:</span>
+          <span id="sum-added" class="inline-flex items-center px-2 py-0.5 rounded-md font-medium bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+            +0 ditambahkan
+          </span>
+          <span id="sum-deleted" class="inline-flex items-center px-2 py-0.5 rounded-md font-medium bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800/60">
+            -0 dihapus
+          </span>
+          <span id="sum-modified" class="inline-flex items-center px-2 py-0.5 rounded-md font-medium bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+            ~0 diubah
+          </span>
+        </div>
+
+        <!-- Navigasi & Ekspor -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center gap-1 mr-1">
+            <button id="btn-prev-change" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-darkui-panel border border-classic-border dark:border-darkui-border text-classic-text dark:text-darkui-text hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors">
+              &larr; Sebelumnya
+            </button>
+            <span id="change-counter" class="text-xs font-mono text-classic-muted dark:text-darkui-muted px-1.5">0 / 0</span>
+            <button id="btn-next-change" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-darkui-panel border border-classic-border dark:border-darkui-border text-classic-text dark:text-darkui-text hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors">
+              Berikutnya &rarr;
+            </button>
+          </div>
+
+          <button id="btn-download-diff" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-white dark:bg-darkui-panel border border-classic-border dark:border-darkui-border text-classic-text dark:text-darkui-text hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Unduh Diff (.txt)
+          </button>
+
+          <button id="btn-print-diff" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-white dark:bg-darkui-panel border border-classic-border dark:border-darkui-border text-classic-text dark:text-darkui-text hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            Cetak / PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Kontainer Hasil Diff -->
+      <div id="diff-output-container" class="diff-scroll-container max-h-[650px] overflow-auto"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="mt-auto border-t border-classic-border dark:border-darkui-border bg-classic-panel dark:bg-darkui-panel">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-classic-muted dark:text-darkui-muted">
+      <div class="flex items-center gap-2">
+        <span class="font-semibold text-classic-text dark:text-darkui-text">TextCompare</span>
+        <span>&middot;</span>
+        <span>Pembanding HTML &amp; Teks 100% Lokal di Browser</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="footer-version-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-classic-text dark:text-darkui-text font-medium transition-colors">
+          <span class="app-version-label">v1.0.0</span>
+          <span class="text-classic-muted dark:text-darkui-muted">&middot; Info &amp; Next Update</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL PENGATURAN FAVICON ==================== -->
+  <div id="modal-settings" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-md rounded-xl border border-classic-border dark:border-darkui-border bg-classic-panel dark:bg-darkui-panel shadow-xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-classic-border dark:border-darkui-border flex items-center justify-between">
+        <h3 class="text-base font-semibold text-classic-text dark:text-darkui-text">Pengaturan Favicon Lokal</h3>
+        <button type="button" class="close-modal p-1 rounded-md text-classic-muted hover:text-classic-text dark:hover:text-darkui-text">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-sm">
+        <p class="text-classic-muted dark:text-darkui-muted leading-relaxed">
+          Secara default, aplikasi membaca <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-xs">./favicon.ico</code> dari repositori GitHub Pages Anda. Anda juga dapat mengunggah favicon kustom yang disimpan di <strong>localStorage</strong> browser.
+        </p>
+
+        <div class="flex items-center gap-3 p-3 rounded-lg border border-classic-border dark:border-darkui-border bg-slate-50 dark:bg-darkui-panelAlt">
+          <img id="favicon-preview" src="./favicon.ico" alt="Preview Favicon" class="w-8 h-8 rounded object-contain bg-white dark:bg-slate-800 border border-classic-border dark:border-darkui-border p-0.5" onerror="this.src='https://placehold.co/32x32/2B5B84/FFFFFF?text=TC'" />
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-medium text-classic-text dark:text-darkui-text">Favicon Aktif Saat Ini</div>
+            <div id="favicon-status-text" class="text-xs text-classic-muted dark:text-darkui-muted truncate">Default (./favicon.ico)</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-classic-primary hover:bg-classic-primaryHover dark:bg-darkui-primary dark:hover:bg-darkui-primaryHover transition-colors">
+            Unggah Favicon (.ico, .png, .svg)
+            <input id="input-favicon-file" type="file" accept=".ico,.png,.svg,image/x-icon,image/png,image/svg+xml" class="hidden" />
+          </label>
+          <button id="btn-reset-favicon" type="button" class="px-3 py-2 rounded-lg text-xs font-medium border border-classic-border dark:border-darkui-border text-classic-text dark:text-darkui-text hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            Reset ke ./favicon.ico
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL RIWAYAT LOKAL ==================== -->
+  <div id="modal-history" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-lg rounded-xl border border-classic-border dark:border-darkui-border bg-classic-panel dark:bg-darkui-panel shadow-xl overflow-hidden flex flex-col max-h-[80vh]">
+      <div class="px-5 py-3.5 border-b border-classic-border dark:border-darkui-border flex items-center justify-between">
+        <h3 class="text-base font-semibold text-classic-text dark:text-darkui-text">Riwayat Perbandingan Lokal</h3>
+        <button type="button" class="close-modal p-1 rounded-md text-classic-muted hover:text-classic-text dark:hover:text-darkui-text">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div id="history-list" class="p-4 overflow-y-auto space-y-2.5 flex-1">
+        <!-- Diisi oleh JS -->
+      </div>
+      <div class="px-5 py-3 border-t border-classic-border dark:border-darkui-border bg-slate-50 dark:bg-darkui-panelAlt flex items-center justify-between">
+        <span class="text-xs text-classic-muted dark:text-darkui-muted">Tersimpan otomatis di browser Anda</span>
+        <button id="btn-clear-history" type="button" class="text-xs font-medium text-red-600 dark:text-red-400 hover:underline">
+          Hapus Semua Riwayat
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL INFO VERSI & NEXT UPDATE ==================== -->
+  <div id="modal-version" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-lg rounded-xl border border-classic-border dark:border-darkui-border bg-classic-panel dark:bg-darkui-panel shadow-xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-classic-border dark:border-darkui-border flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <h3 class="text-base font-semibold text-classic-text dark:text-darkui-text">Info Versi &amp; Catatan Pembaruan</h3>
+          <span id="modal-version-badge" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">v1.0.0</span>
+        </div>
+        <button type="button" class="close-modal p-1 rounded-md text-classic-muted hover:text-classic-text dark:hover:text-darkui-text">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-5 text-sm max-h-[75vh] overflow-y-auto">
+        <!-- Info Rilis Saat Ini -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="font-semibold text-classic-text dark:text-darkui-text">Rilis Saat Ini (<span class="app-version-label">v1.0.0</span>)</h4>
+            <span id="modal-release-meta" class="text-xs text-classic-muted dark:text-darkui-muted">Stable &middot; 2026-12-01</span>
+          </div>
+          <ul class="list-disc list-inside space-y-1 text-classic-muted dark:text-darkui-muted">
+            <li>Pembanding HTML &amp; kode berbasis LCS + sorotan kata/karakter aman (HTML escaped).</li>
+            <li>Mode tampilan Berdampingan (sinkronisasi scroll) &amp; Sebaris (Unified).</li>
+            <li>Tema Dark/Light Classic Modern dengan penyimpanan otomatis.</li>
+            <li>Dukungan <code class="text-xs font-mono">./favicon.ico</code> lokal &amp; unggah favicon ke <code class="text-xs font-mono">localStorage</code>.</li>
+            <li>Format/rapikan HTML, XML, &amp; JSON, drag-and-drop file, riwayat lokal, serta ekspor .txt &amp; cetak PDF.</li>
+          </ul>
+        </div>
+
+        <!-- Rencana Next Update -->
+        <div class="p-4 rounded-lg border border-classic-border dark:border-darkui-border bg-slate-50 dark:bg-darkui-panelAlt">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">Next Update</span>
+            <h4 class="font-semibold text-classic-text dark:text-darkui-text">Rencana Pembaruan — v1.1.0</h4>
+          </div>
+          <ul class="list-disc list-inside space-y-1 text-classic-muted dark:text-darkui-muted">
+            <li>Impor langsung kode HTML/teks dari URL eksternal.</li>
+            <li>Tampilan pohon struktur (Tree View) khusus untuk JSON &amp; XML.</li>
+            <li>Fitur catatan/komentar per baris pada hasil perbandingan.</li>
+            <li>Dukungan perbandingan tabel untuk file CSV.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== SCRIPT APLIKASI ==================== -->
+  <script>
+    /**
+     * KONFIGURASI VERSI APLIKASI
+     * Ubah objek ini saat Anda melakukan commit pembaruan berikutnya di GitHub.
+     */
+    const APP_CONFIG = {
+      name: "TextCompare",
+      version: "1.0.0",
+      releaseDate: "2026-12-01",
+      channel: "Stable"
+    };
+
+    // Konstanta kunci localStorage
+    const STORAGE_KEYS = {
+      THEME: "textcompare_theme",
+      FAVICON: "textcompare_favicon_data",
+      HISTORY: "textcompare_history_v1"
+    };
+
+    // State Aplikasi
+    const state = {
+      viewMode: "side", // "side" | "inline"
+      editorVisible: true,
+      lastDiffRows: [],
+      changeIndices: [],
+      activeChangePos: -1,
+      rawLeft: "",
+      rawRight: ""
+    };
+
+    // Referensi Elemen DOM
+    const el = {
+      inputLeft: document.getElementById("input-left"),
+      inputRight: document.getElementById("input-right"),
+      linesLeft: document.getElementById("lines-left"),
+      linesRight: document.getElementById("lines-right"),
+      statsLeft: document.getElementById("stats-left"),
+      statsRight: document.getElementById("stats-right"),
+      filenameLeft: document.getElementById("filename-left"),
+      filenameRight: document.getElementById("filename-right"),
+      dropzoneLeft: document.getElementById("dropzone-left"),
+      dropzoneRight: document.getElementById("dropzone-right"),
+      editorSection: document.getElementById("editor-section"),
+      diffSection: document.getElementById("diff-result-section"),
+      diffContainer: document.getElementById("diff-output-container"),
+      langSelect: document.getElementById("lang-select"),
+      optHideUnchanged: document.getElementById("opt-hide-unchanged"),
+      optTrimSpace: document.getElementById("opt-trim-space"),
+      optIgnoreCase: document.getElementById("opt-ignore-case"),
+      optIgnoreBlank: document.getElementById("opt-ignore-blank"),
+      optWordDiff: document.getElementById("opt-word-diff"),
+      sumAdded: document.getElementById("sum-added"),
+      sumDeleted: document.getElementById("sum-deleted"),
+      sumModified: document.getElementById("sum-modified"),
+      changeCounter: document.getElementById("change-counter"),
+      btnPrevChange: document.getElementById("btn-prev-change"),
+      btnNextChange: document.getElementById("btn-next-change"),
+      viewSideBtn: document.getElementById("view-side-btn"),
+      viewInlineBtn: document.getElementById("view-inline-btn"),
+      toggleEditorLabel: document.getElementById("toggle-editor-label"),
+      faviconLink: document.getElementById("app-favicon"),
+      faviconPreview: document.getElementById("favicon-preview"),
+      faviconStatusText: document.getElementById("favicon-status-text"),
+      historyList: document.getElementById("history-list"),
+      historyCountBadge: document.getElementById("history-count-badge"),
+      toastContainer: document.getElementById("toast-container")
+    };
+
+    /* ============================================================
+       1. UTILITAS UMUM & KEAMANAN (HTML ESCAPE, TOAST, COPY)
+       ============================================================ */
+
+    /**
+     * Wajib: Escape karakter HTML agar kode HTML ditampilkan mentah & aman (anti-XSS).
+     */
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    /**
+     * Menampilkan notifikasi toast halus (menggantikan alert()).
+     */
+    function showToast(message, type = "info") {
+      const toast = document.createElement("div");
+      const colors = {
+        info: "bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900",
+        success: "bg-emerald-700 text-white",
+        error: "bg-red-700 text-white"
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-lg text-xs sm:text-sm font-medium shadow-lg transition-all duration-300 opacity-0 translate-y-2 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      el.toastContainer.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove("opacity-0", "translate-y-2");
+      });
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    /**
+     * Salin teks ke clipboard menggunakan execCommand agar kompatibel di iframe/semua browser.
+     */
+    function copyTextToClipboard(text, label) {
+      if (!text) {
+        showToast("Tidak ada teks untuk disalin.", "info");
+        return;
+      }
+      try {
+        const temp = document.createElement("textarea");
+        temp.value = text;
+        temp.style.position = "fixed";
+        temp.style.opacity = "0";
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand("copy");
+        document.body.removeChild(temp);
+        showToast(`${label} berhasil disalin.`, "success");
+      } catch (err) {
+        showToast("Gagal menyalin teks.", "error");
+      }
+    }
+
+    /* ============================================================
+       2. INISIALISASI VERSI, TEMA & FAVICON LOCALSTORAGE
+       ============================================================ */
+
+    function initAppVersion() {
+      const vText = `v${APP_CONFIG.version}`;
+      document.querySelectorAll(".app-version-label").forEach(node => {
+        node.textContent = vText;
+      });
+      const badge = document.getElementById("modal-version-badge");
+      if (badge) badge.textContent = vText;
+      const meta = document.getElementById("modal-release-meta");
+      if (meta) meta.textContent = `${APP_CONFIG.channel} · ${APP_CONFIG.releaseDate}`;
+    }
+
+    function applyTheme(theme) {
+      const html = document.documentElement;
+      if (theme === "dark") {
+        html.classList.add("dark");
+        html.classList.remove("light");
+      } else {
+        html.classList.remove("dark");
+        html.classList.add("light");
+      }
+      try {
+        localStorage.setItem(STORAGE_KEYS.THEME, theme);
+      } catch (e) {}
+    }
+
+    function initTheme() {
+      let saved = null;
+      try {
+        saved = localStorage.getItem(STORAGE_KEYS.THEME);
+      } catch (e) {}
+      if (saved === "dark" || saved === "light") {
+        applyTheme(saved);
+      } else {
+        const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        applyTheme(prefersDark ? "dark" : "light");
+      }
+    }
+
+    function applyFavicon(dataUrl) {
+      if (dataUrl) {
+        el.faviconLink.href = dataUrl;
+        el.faviconPreview.src = dataUrl;
+        el.faviconStatusText.textContent = "Kustom dari localStorage";
+      } else {
+        el.faviconLink.href = "./favicon.ico";
+        el.faviconPreview.src = "./favicon.ico";
+        el.faviconStatusText.textContent = "Default (./favicon.ico)";
+      }
+    }
+
+    function initFavicon() {
+      try {
+        const savedFavicon = localStorage.getItem(STORAGE_KEYS.FAVICON);
+        if (savedFavicon) applyFavicon(savedFavicon);
+      } catch (e) {}
+    }
+
+    /* ============================================================
+       3. EDITOR: NOMOR BARIS, STATISTIK, DRAG & DROP FILE
+       ============================================================ */
+
+    function updateEditorMeta(textarea, lineEl, statsEl) {
+      const val = textarea.value;
+      const linesCount = val === "" ? 1 : val.split("\n").length;
+      let nums = "";
+      for (let i = 1; i <= linesCount; i++) {
+        nums += i + "\n";
+      }
+      lineEl.textContent = nums;
+      statsEl.textContent = `${linesCount} baris · ${val.length} karakter`;
+    }
+
+    function setupEditorSync(textarea, lineEl, statsEl) {
+      textarea.addEventListener("input", () => updateEditorMeta(textarea, lineEl, statsEl));
+      textarea.addEventListener("scroll", () => {
+        lineEl.scrollTop = textarea.scrollTop;
+      });
+      // Dukungan tombol Tab untuk indentasi 2 spasi
+      textarea.addEventListener("keydown", (e) => {
+        if (e.key === "Tab") {
+          e.preventDefault();
+          const start = textarea.selectionStart;
+          const end = textarea.selectionEnd;
+          textarea.value = textarea.value.substring(0, start) + "  " + textarea.value.substring(end);
+          textarea.selectionStart = textarea.selectionEnd = start + 2;
+          updateEditorMeta(textarea, lineEl, statsEl);
+        }
+      });
+      updateEditorMeta(textarea, lineEl, statsEl);
+    }
+
+    function readLocalFile(file, side) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const content = e.target.result || "";
+        if (side === "left") {
+          el.inputLeft.value = content;
+          el.filenameLeft.textContent = `(${file.name})`;
+          updateEditorMeta(el.inputLeft, el.linesLeft, el.statsLeft);
+        } else {
+          el.inputRight.value = content;
+          el.filenameRight.textContent = `(${file.name})`;
+          updateEditorMeta(el.inputRight, el.linesRight, el.statsRight);
+        }
+        showToast(`File "${file.name}" berhasil dimuat.`, "success");
+      };
+      reader.onerror = () => showToast("Gagal membaca file lokal.", "error");
+      reader.readAsText(file);
+    }
+
+    function setupDropzone(zoneEl, side) {
+      ["dragenter", "dragover"].forEach(evt => {
+        zoneEl.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          zoneEl.classList.add("drop-active");
+        });
+      });
+      ["dragleave", "drop"].forEach(evt => {
+        zoneEl.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          zoneEl.classList.remove("drop-active");
+        });
+      });
+      zoneEl.addEventListener("drop", (e) => {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) readLocalFile(file, side);
+      });
+    }
+
+    /* ============================================================
+       4. FORMATTER KODE (HTML / XML / JSON)
+       ============================================================ */
+
+    function formatMarkup(code) {
+      const cleaned = code.replace(/>\s*</g, ">\n<").trim();
+      const lines = cleaned.split("\n");
+      const voidTags = /^<(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr|!DOCTYPE)/i;
+      let indent = 0;
+      const result = [];
+
+      for (let rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+
+        if (/^<\//.test(line)) {
+          indent = Math.max(0, indent - 1);
+        }
+
+        result.push("  ".repeat(indent) + line);
+
+        if (
+          /^<[^/!?][^>]*[^/]>$/.test(line) &&
+          !voidTags.test(line) &&
+          !/<\/[^>]+>$/.test(line)
+        ) {
+          indent++;
+        }
+      }
+      return result.join("\n");
+    }
+
+    function formatCodeByLanguage(code, lang) {
+      if (!code.trim()) return code;
+      try {
+        if (lang === "json") {
+          return JSON.stringify(JSON.parse(code), null, 2);
+        }
+        if (lang === "html" || lang === "xml") {
+          return formatMarkup(code);
+        }
+        return code;
+      } catch (err) {
+        return code;
+      }
+    }
+
+    /* ============================================================
+       5. ALGORITMA DIFF (LCS BARIS + WORD/CHAR INLINE DIFF)
+       ============================================================ */
+
+    function normalizeLine(line, opts) {
+      let s = line;
+      if (opts.trimSpace) s = s.trim();
+      if (opts.ignoreCase) s = s.toLowerCase();
+      return s;
+    }
+
+    /**
+     * Menghitung LCS untuk array baris dan menghasilkan daftar operasi diff.
+     */
+    function computeLineDiff(leftLines, rightLines, opts) {
+      const a = leftLines.map(l => normalizeLine(l, opts));
+      const b = rightLines.map(l => normalizeLine(l, opts));
+      const m = a.length;
+      const n = b.length;
+
+      // Matriks DP LCS
+      const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+      for (let i = m - 1; i >= 0; i--) {
+        for (let j = n - 1; j >= 0; j--) {
+          if (a[i] === b[j]) {
+            dp[i][j] = dp[i + 1][j + 1] + 1;
+          } else {
+            dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
+          }
+        }
+      }
+
+      // Backtrack
+      const ops = [];
+      let i = 0, j = 0;
+      while (i < m && j < n) {
+        if (a[i] === b[j]) {
+          ops.push({ type: "equal", leftNum: i + 1, rightNum: j + 1, leftText: leftLines[i], rightText: rightLines[j] });
+          i++; j++;
+        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+          ops.push({ type: "delete", leftNum: i + 1, rightNum: null, leftText: leftLines[i], rightText: "" });
+          i++;
+        } else {
+          ops.push({ type: "insert", leftNum: null, rightNum: j + 1, leftText: "", rightText: rightLines[j] });
+          j++;
+        }
+      }
+      while (i < m) {
+        ops.push({ type: "delete", leftNum: i + 1, rightNum: null, leftText: leftLines[i], rightText: "" });
+        i++;
+      }
+      while (j < n) {
+        ops.push({ type: "insert", leftNum: null, rightNum: j + 1, leftText: "", rightText: rightLines[j] });
+        j++;
+      }
+
+      // Gabungkan blok delete + insert berurutan menjadi pasangan "modified" untuk tampilan berdampingan
+      const rows = [];
+      let idx = 0;
+      while (idx < ops.length) {
+        if (ops[idx].type === "equal") {
+          rows.push(ops[idx]);
+          idx++;
+        } else {
+          const dels = [];
+          const ins = [];
+          while (idx < ops.length && ops[idx].type !== "equal") {
+            if (ops[idx].type === "delete") dels.push(ops[idx]);
+            else ins.push(ops[idx]);
+            idx++;
+          }
+          const maxLen = Math.max(dels.length, ins.length);
+          for (let k = 0; k < maxLen; k++) {
+            const d = dels[k];
+            const nOp = ins[k];
+            if (d && nOp) {
+              rows.push({
+                type: "modified",
+                leftNum: d.leftNum,
+                rightNum: nOp.rightNum,
+                leftText: d.leftText,
+                rightText: nOp.rightText
+              });
+            } else if (d) {
+              rows.push(d);
+            } else if (nOp) {
+              rows.push(nOp);
+            }
+          }
+        }
+      }
+      return rows;
+    }
+
+    /**
+     * Tokenisasi kata/simbol HTML untuk sorotan perubahan tingkat kata/karakter.
+     */
+    function tokenizeInline(str) {
+      return str.match(/(\s+|[A-Za-z0-9_]+|.)/g) || [];
+    }
+
+    function highlightInlineDiff(leftStr, rightStr) {
+      const a = tokenizeInline(leftStr);
+      const b = tokenizeInline(rightStr);
+
+      // Batasi panjang token agar performa tetap instan pada baris sangat panjang
+      if (a.length * b.length > 60000) {
+        return {
+          leftHtml: `<span class="hl-del">${escapeHtml(leftStr)}</span>`,
+          rightHtml: `<span class="hl-add">${escapeHtml(rightStr)}</span>`
+        };
+      }
+
+      const m = a.length, n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+      for (let i = m - 1; i >= 0; i--) {
+        for (let j = n - 1; j >= 0; j--) {
+          if (a[i] === b[j]) dp[i][j] = dp[i + 1][j + 1] + 1;
+          else dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
+        }
+      }
+
+      let leftHtml = "";
+      let rightHtml = "";
+      let i = 0, j = 0;
+      while (i < m && j < n) {
+        if (a[i] === b[j]) {
+          const esc = escapeHtml(a[i]);
+          leftHtml += esc;
+          rightHtml += esc;
+          i++; j++;
+        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+          leftHtml += `<span class="hl-del">${escapeHtml(a[i])}</span>`;
+          i++;
+        } else {
+          rightHtml += `<span class="hl-add">${escapeHtml(b[j])}</span>`;
+          j++;
+        }
+      }
+      while (i < m) {
+        leftHtml += `<span class="hl-del">${escapeHtml(a[i])}</span>`;
+        i++;
+      }
+      while (j < n) {
+        rightHtml += `<span class="hl-add">${escapeHtml(b[j])}</span>`;
+        j++;
+      }
+
+      return { leftHtml, rightHtml };
+    }
+
+    /* ============================================================
+       6. RENDER DIFF VIEWER (BERDAMPINGAN & SEBARIS + FOLDING)
+       ============================================================ */
+
+    function buildVisibleRows(rows, hideUnchanged) {
+      if (!hideUnchanged) return rows.map((r, i) => ({ kind: "row", row: r, index: i }));
+
+      const CONTEXT = 2;
+      const keep = new Array(rows.length).fill(false);
+
+      rows.forEach((r, i) => {
+        if (r.type !== "equal") {
+          for (let k = Math.max(0, i - CONTEXT); k <= Math.min(rows.length - 1, i + CONTEXT); k++) {
+            keep[k] = true;
+          }
+        }
+      });
+
+      const output = [];
+      let i = 0;
+      while (i < rows.length) {
+        if (keep[i]) {
+          output.push({ kind: "row", row: rows[i], index: i });
+          i++;
+        } else {
+          const start = i;
+          while (i < rows.length && !keep[i]) i++;
+          output.push({ kind: "fold", start, end: i - 1, count: i - start });
+        }
+      }
+      return output;
+    }
+
+    function renderDiff() {
+      const rows = state.lastDiffRows;
+      const wordDiffEnabled = el.optWordDiff.checked;
+      const hideUnchanged = el.optHideUnchanged.checked;
+
+      // Hitung ringkasan & indeks perubahan
+      let added = 0, deleted = 0, modified = 0;
+      state.changeIndices = [];
+      rows.forEach((r, idx) => {
+        if (r.type === "insert") { added++; state.changeIndices.push(idx); }
+        else if (r.type === "delete") { deleted++; state.changeIndices.push(idx); }
+        else if (r.type === "modified") { modified++; state.changeIndices.push(idx); }
+      });
+
+      el.sumAdded.textContent = `+${added} ditambahkan`;
+      el.sumDeleted.textContent = `-${deleted} dihapus`;
+      el.sumModified.textContent = `~${modified} diubah`;
+
+      state.activeChangePos = state.changeIndices.length > 0 ? 0 : -1;
+      updateChangeNavigationUI();
+
+      // Jika identik 100%
+      if (added === 0 && deleted === 0 && modified === 0) {
+        el.diffContainer.innerHTML = `
+          <div class="p-10 text-center space-y-2">
+            <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <p class="text-sm font-semibold text-classic-text dark:text-darkui-text">Kedua teks identik!</p>
+            <p class="text-xs text-classic-muted dark:text-darkui-muted">Tidak ditemukan perbedaan berdasarkan opsi perbandingan yang dipilih.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const items = buildVisibleRows(rows, hideUnchanged);
+
+      if (state.viewMode === "side") {
+        renderSideBySide(items, wordDiffEnabled);
+      } else {
+        renderInline(items, wordDiffEnabled);
+      }
+    }
+
+    function renderSideBySide(items, wordDiffEnabled) {
+      let html = `<table class="diff-table"><colgroup>
+        <col style="width:46px"><col style="width:22px"><col style="width:calc(50% - 68px)">
+        <col style="width:46px"><col style="width:22px"><col style="width:calc(50% - 68px)">
+      </colgroup><tbody>`;
+
+      items.forEach(item => {
+        if (item.kind === "fold") {
+          html += `
+            <tr class="bg-slate-100/80 dark:bg-slate-800/70 border-y border-classic-border dark:border-darkui-border">
+              <td colspan="6" class="py-1.5 px-4 text-center">
+                <button type="button" class="expand-fold-btn text-xs font-medium text-classic-primary dark:text-sky-400 hover:underline">
+                  &hellip; ${item.count} baris identik disembunyikan (Klik untuk tampilkan semua) &hellip;
+                </button>
+              </td>
+            </tr>`;
+          return;
+        }
+
+        const r = item.row;
+        const rowAttr = `data-row-idx="${item.index}"`;
+
+        if (r.type === "equal") {
+          const esc = escapeHtml(r.leftText);
+          html += `
+            <tr ${rowAttr}>
+              <td class="diff-gutter">${r.leftNum}</td>
+              <td class="diff-sign text-classic-muted"></td>
+              <td class="diff-code border-r border-classic-border dark:border-darkui-border">${esc || "&nbsp;"}</td>
+              <td class="diff-gutter">${r.rightNum}</td>
+              <td class="diff-sign text-classic-muted"></td>
+              <td class="diff-code">${esc || "&nbsp;"}</td>
+            </tr>`;
+        } else if (r.type === "delete") {
+          html += `
+            <tr ${rowAttr}>
+              <td class="diff-gutter diff-row-del">${r.leftNum}</td>
+              <td class="diff-sign diff-row-del text-red-600 dark:text-red-400">-</td>
+              <td class="diff-code diff-row-del border-r border-classic-border dark:border-darkui-border">${escapeHtml(r.leftText) || "&nbsp;"}</td>
+              <td class="diff-gutter diff-row-empty"></td>
+              <td class="diff-sign diff-row-empty"></td>
+              <td class="diff-code diff-row-empty">&nbsp;</td>
+            </tr>`;
+        } else if (r.type === "insert") {
+          html += `
+            <tr ${rowAttr}>
+              <td class="diff-gutter diff-row-empty"></td>
+              <td class="diff-sign diff-row-empty"></td>
+              <td class="diff-code diff-row-empty border-r border-classic-border dark:border-darkui-border">&nbsp;</td>
+              <td class="diff-gutter diff-row-add">${r.rightNum}</td>
+              <td class="diff-sign diff-row-add text-emerald-600 dark:text-emerald-400">+</td>
+              <td class="diff-code diff-row-add">${escapeHtml(r.rightText) || "&nbsp;"}</td>
+            </tr>`;
+        } else if (r.type === "modified") {
+          let leftHtml = escapeHtml(r.leftText);
+          let rightHtml = escapeHtml(r.rightText);
+          if (wordDiffEnabled) {
+            const hl = highlightInlineDiff(r.leftText, r.rightText);
+            leftHtml = hl.leftHtml;
+            rightHtml = hl.rightHtml;
+          }
+          html += `
+            <tr ${rowAttr}>
+              <td class="diff-gutter diff-row-del">${r.leftNum}</td>
+              <td class="diff-sign diff-row-del text-red-600 dark:text-red-400">-</td>
+              <td class="diff-code diff-row-del border-r border-classic-border dark:border-darkui-border">${leftHtml || "&nbsp;"}</td>
+              <td class="diff-gutter diff-row-add">${r.rightNum}</td>
+              <td class="diff-sign diff-row-add text-emerald-600 dark:text-emerald-400">+</td>
+              <td class="diff-code diff-row-add">${rightHtml || "&nbsp;"}</td>
+            </tr>`;
+        }
+      });
+
+      html += `</tbody></table>`;
+      el.diffContainer.innerHTML = html;
+      attachFoldHandlers();
+    }
+
+    function renderInline(items, wordDiffEnabled) {
+      let html = `<table class="diff-table"><colgroup>
+        <col style="width:46px"><col style="width:46px"><col style="width:22px"><col>
+      </colgroup><tbody>`;
+
+      items.forEach(item => {
+        if (item.kind === "fold") {
+          html += `
+            <tr class="bg-slate-100/80 dark:bg-slate-800/70 border-y border-classic-border dark:border-darkui-border">
+              <td colspan="4" class="py-1.5 px-4 text-center">
+                <button type="button" class="expand-fold-btn text-xs font-medium text-classic-primary dark:text-sky-400 hover:underline">
+                  &hellip; ${item.count} baris identik disembunyikan (Klik untuk tampilkan semua) &hellip;
+                </button>
+              </td>
+            </tr>`;
+          return;
+        }
+
+        const r = item.row;
+        const rowAttr = `data-row-idx="${item.index}"`;
+
+        if (r.type === "equal") {
+          html += `
+            <tr ${rowAttr}>
+              <td class="diff-gutter">${r.leftNum}</td>
+              <td class="diff-gutter">${r.rightNum}</td>
+              <td class="diff-sign"></td>
+              <td class="diff-code">${escapeHtml(r.leftText) || "&nbsp;"}</td>
+            </tr>`;
+        } else if (r.type === "delete") {
+          html += `
+            <tr ${rowAttr} class="diff-row-del">
+              <td class="diff-gutter">${r.leftNum}</td>
+              <td class="diff-gutter"></td>
+              <td class="diff-sign text-red-600 dark:text-red-400">-</td>
+              <td class="diff-code">${escapeHtml(r.leftText) || "&nbsp;"}</td>
+            </tr>`;
+        } else if (r.type === "insert") {
+          html += `
+            <tr ${rowAttr} class="diff-row-add">
+              <td class="diff-gutter"></td>
+              <td class="diff-gutter">${r.rightNum}</td>
+              <td class="diff-sign text-emerald-600 dark:text-emerald-400">+</td>
+              <td class="diff-code">${escapeHtml(r.rightText) || "&nbsp;"}</td>
+            </tr>`;
+        } else if (r.type === "modified") {
+          let leftHtml = escapeHtml(r.leftText);
+          let rightHtml = escapeHtml(r.rightText);
+          if (wordDiffEnabled) {
+            const hl = highlightInlineDiff(r.leftText, r.rightText);
+            leftHtml = hl.leftHtml;
+            rightHtml = hl.rightHtml;
+          }
+          html += `
+            <tr ${rowAttr} class="diff-row-del">
+              <td class="diff-gutter">${r.leftNum}</td>
+              <td class="diff-gutter"></td>
+              <td class="diff-sign text-red-600 dark:text-red-400">-</td>
+              <td class="diff-code">${leftHtml || "&nbsp;"}</td>
+            </tr>
+            <tr class="diff-row-add">
+              <td class="diff-gutter"></td>
+              <td class="diff-gutter">${r.rightNum}</td>
+              <td class="diff-sign text-emerald-600 dark:text-emerald-400">+</td>
+              <td class="diff-code">${rightHtml || "&nbsp;"}</td>
+            </tr>`;
+        }
+      });
+
+      html += `</tbody></table>`;
+      el.diffContainer.innerHTML = html;
+      attachFoldHandlers();
+    }
+
+    function attachFoldHandlers() {
+      el.diffContainer.querySelectorAll(".expand-fold-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          el.optHideUnchanged.checked = false;
+          renderDiff();
+        });
+      });
+    }
+
+    function updateChangeNavigationUI() {
+      const total = state.changeIndices.length;
+      if (total === 0) {
+        el.changeCounter.textContent = "0 / 0";
+        el.btnPrevChange.disabled = true;
+        el.btnNextChange.disabled = true;
+      } else {
+        el.changeCounter.textContent = `${state.activeChangePos + 1} / ${total}`;
+        el.btnPrevChange.disabled = false;
+        el.btnNextChange.disabled = false;
+      }
+    }
+
+    function jumpToChange(direction) {
+      const total = state.changeIndices.length;
+      if (total === 0) return;
+
+      state.activeChangePos = (state.activeChangePos + direction + total) % total;
+      updateChangeNavigationUI();
+
+      const targetIdx = state.changeIndices[state.activeChangePos];
+      el.diffContainer.querySelectorAll(".diff-active-chunk").forEach(n => n.classList.remove("diff-active-chunk"));
+      const rowEl = el.diffContainer.querySelector(`tr[data-row-idx="${targetIdx}"]`);
+      if (rowEl) {
+        rowEl.classList.add("diff-active-chunk");
+        rowEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+
+    /* ============================================================
+       7. EKSEKUSI PERBANDINGAN, EKSPOR & RIWAYAT LOKAL
+       ============================================================ */
+
+    function runCompare(saveToHistory = true) {
+      const leftText = el.inputLeft.value;
+      const rightText = el.inputRight.value;
+
+      if (!leftText.trim() && !rightText.trim()) {
+        showToast("Masukkan teks atau kode di kedua sisi terlebih dahulu.", "info");
+        return;
+      }
+
+      state.rawLeft = leftText;
+      state.rawRight = rightText;
+
+      let leftLines = leftText.replace(/\r\n/g, "\n").split("\n");
+      let rightLines = rightText.replace(/\r\n/g, "\n").split("\n");
+
+      if (el.optIgnoreBlank.checked) {
+        leftLines = leftLines.filter(l => l.trim() !== "");
+        rightLines = rightLines.filter(l => l.trim() !== "");
+      }
+
+      const opts = {
+        trimSpace: el.optTrimSpace.checked,
+        ignoreCase: el.optIgnoreCase.checked
+      };
+
+      state.lastDiffRows = computeLineDiff(leftLines, rightLines, opts);
+      el.diffSection.classList.remove("hidden");
+      renderDiff();
+
+      if (saveToHistory) {
+        saveHistoryEntry(leftText, rightText, el.langSelect.value);
+      }
+
+      el.diffSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function downloadUnifiedDiff() {
+      if (!state.lastDiffRows.length) return;
+      const lines = [
+        `--- Asli (${el.langSelect.value.toUpperCase()})`,
+        `+++ Diubah (${el.langSelect.value.toUpperCase()})`,
+        `@@ TextCompare v${APP_CONFIG.version} @@`
+      ];
+      state.lastDiffRows.forEach(r => {
+        if (r.type === "equal") lines.push(`  ${r.leftText}`);
+        else if (r.type === "delete") lines.push(`- ${r.leftText}`);
+        else if (r.type === "insert") lines.push(`+ ${r.rightText}`);
+        else if (r.type === "modified") {
+          lines.push(`- ${r.leftText}`);
+          lines.push(`+ ${r.rightText}`);
+        }
+      });
+
+      const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `textcompare-diff-${Date.now()}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("File diff (.txt) berhasil diunduh.", "success");
+    }
+
+    /* Riwayat Lokal di localStorage */
+    function getHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY) || "[]");
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveHistoryEntry(left, right, lang) {
+      try {
+        const list = getHistory();
+        const entry = {
+          id: Date.now(),
+          date: new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }),
+          lang: lang.toUpperCase(),
+          preview: (left.trim().split("\n")[0] || "Tanpa judul").slice(0, 60),
+          left,
+          right
+        };
+        list.unshift(entry);
+        const trimmed = list.slice(0, 15);
+        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(trimmed));
+        updateHistoryBadge();
+      } catch (e) {}
+    }
+
+    function updateHistoryBadge() {
+      const count = getHistory().length;
+      if (count > 0) {
+        el.historyCountBadge.textContent = count;
+        el.historyCountBadge.classList.remove("hidden");
+      } else {
+        el.historyCountBadge.classList.add("hidden");
+      }
+    }
+
+    function renderHistoryModal() {
+      const list = getHistory();
+      if (!list.length) {
+        el.historyList.innerHTML = `<p class="text-center text-sm text-classic-muted dark:text-darkui-muted py-8">Belum ada riwayat perbandingan tersimpan.</p>`;
+        return;
+      }
+
+      el.historyList.innerHTML = list.map(item => `
+        <div class="p-3 rounded-lg border border-classic-border dark:border-darkui-border bg-slate-50/70 dark:bg-darkui-panelAlt flex items-center justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 mb-0.5">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-200 dark:bg-slate-700 text-classic-text dark:text-darkui-text">${escapeHtml(item.lang)}</span>
+              <span class="text-xs text-classic-muted dark:text-darkui-muted">${escapeHtml(item.date)}</span>
+            </div>
+            <div class="text-xs font-mono text-classic-text dark:text-darkui-text truncate">${escapeHtml(item.preview)}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-load-id="${item.id}" class="px-2.5 py-1 rounded-md text-xs font-medium bg-classic-primary text-white hover:bg-classic-primaryHover transition-colors">Muat</button>
+            <button type="button" data-del-id="${item.id}" class="px-2 py-1 rounded-md text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors">Hapus</button>
+          </div>
+        </div>
+      `).join("");
+
+      el.historyList.querySelectorAll("[data-load-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = Number(btn.getAttribute("data-load-id"));
+          const found = getHistory().find(x => x.id === id);
+          if (found) {
+            el.inputLeft.value = found.left;
+            el.inputRight.value = found.right;
+            updateEditorMeta(el.inputLeft, el.linesLeft, el.statsLeft);
+            updateEditorMeta(el.inputRight, el.linesRight, el.statsRight);
+            closeAllModals();
+            runCompare(false);
+            showToast("Riwayat berhasil dimuat.", "success");
+          }
+        });
+      });
+
+      el.historyList.querySelectorAll("[data-del-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = Number(btn.getAttribute("data-del-id"));
+          const updated = getHistory().filter(x => x.id !== id);
+          localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(updated));
+          updateHistoryBadge();
+          renderHistoryModal();
+        });
+      });
+    }
+
+    /* ============================================================
+       8. CONTOH HTML & MODAL HELPERS
+       ============================================================ */
+
+    function loadSampleHTML() {
+      el.langSelect.value = "html";
+      el.inputLeft.value = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Beranda — Toko Buku Nusantara</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="navbar">
+    <h1>Toko Buku Nusantara</h1>
+    <nav>
+      <a href="/beranda">Beranda</a>
+      <a href="/katalog">Katalog</a>
+      <a href="/kontak">Kontak</a>
+    </nav>
+  </header>
+  <main>
+    <p>Selamat datang di toko buku online terlengkap.</p>
+    <button class="btn-primary">Lihat Promo</button>
+  </main>
+</body>
+</html>`;
+
+      el.inputRight.value = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Beranda — Toko Buku Nusantara Modern</title>
+  <link rel="stylesheet" href="style.min.css">
+</head>
+<body>
+  <header class="navbar sticky">
+    <h1>Toko Buku Nusantara</h1>
+    <nav>
+      <a href="/beranda">Beranda</a>
+      <a href="/katalog">Katalog Buku</a>
+      <a href="/tentang">Tentang Kami</a>
+      <a href="/kontak">Kontak</a>
+    </nav>
+  </header>
+  <main>
+    <p>Selamat datang di toko buku online terlengkap di Indonesia.</p>
+    <button class="btn-primary rounded">Jelajahi Promo</button>
+  </main>
+</body>
+</html>`;
+
+      el.filenameLeft.textContent = "(contoh-asli.html)";
+      el.filenameRight.textContent = "(contoh-diubah.html)";
+      updateEditorMeta(el.inputLeft, el.linesLeft, el.statsLeft);
+      updateEditorMeta(el.inputRight, el.linesRight, el.statsRight);
+      runCompare(false);
+      showToast("Contoh HTML berhasil dimuat dan dibandingkan.", "success");
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.remove("hidden");
+        m.classList.add("flex");
+      }
+    }
+
+    function closeAllModals() {
+      ["modal-settings", "modal-history", "modal-version"].forEach(id => {
+        const m = document.getElementById(id);
+        if (m) {
+          m.classList.add("hidden");
+          m.classList.remove("flex");
+        }
+      });
+    }
+
+    /* ============================================================
+       9. EVENT LISTENERS & BOOTSTRAP
+       ============================================================ */
+
+    function initEvents() {
+      // Tema Toggle
+      document.getElementById("btn-theme-toggle").addEventListener("click", () => {
+        const isDark = document.documentElement.classList.contains("dark");
+        applyTheme(isDark ? "light" : "dark");
+      });
+
+      // Toolbar Aksi
+      document.getElementById("btn-compare").addEventListener("click", () => runCompare(true));
+
+      document.getElementById("btn-toggle-editor").addEventListener("click", () => {
+        state.editorVisible = !state.editorVisible;
+        el.editorSection.classList.toggle("hidden", !state.editorVisible);
+        el.toggleEditorLabel.textContent = state.editorVisible ? "Sembunyikan Editor" : "Edit Teks";
+      });
+
+      document.getElementById("btn-swap").addEventListener("click", () => {
+        const tmp = el.inputLeft.value;
+        el.inputLeft.value = el.inputRight.value;
+        el.inputRight.value = tmp;
+        updateEditorMeta(el.inputLeft, el.linesLeft, el.statsLeft);
+        updateEditorMeta(el.inputRight, el.linesRight, el.statsRight);
+        if (!el.diffSection.classList.contains("hidden")) runCompare(false);
+        showToast("Posisi teks kiri dan kanan ditukar.", "info");
+      });
+
+      document.getElementById("btn-format").addEventListener("click", () => {
+        const lang = el.langSelect.value;
+        el.inputLeft.value = formatCodeByLanguage(el.inputLeft.value, lang);
+        el.inputRight.value = formatCodeByLanguage(el.inputRight.value, lang);
+        updateEditorMeta(el.inputLeft, el.linesLeft, el.statsLeft);
+        updateEditorMeta(el.inputRight, el.linesRight, el.statsRight);
+        showToast(`Kode ${lang.toUpperCase()} berhasil dirapikan.`, "success");
+      });
+
+      document.getElementById("btn-sample").addEventListener("click", loadSampleHTML);
+
+      document.getElementById("btn-clear-all").addEventListener("click", () => {
+        el.inputLeft.value = "";
+        el.inputRight.value = "";
+        el.filenameLeft.textContent = "";
+        el.filenameRight.textContent = "";
+        el.diffSection.classList.add("hidden");
+        state.lastDiffRows = [];
+        updateEditorMeta(el.inputLeft, el.linesLeft, el.statsLeft);
+        updateEditorMeta(el.inputRight, el.linesRight, el.statsRight);
+        showToast("Kedua panel berhasil dibersihkan.", "info");
+      });
+
+      // Mode Tampilan Side-by-Side vs Inline
+      el.viewSideBtn.addEventListener("click", () => {
+        state.viewMode = "side";
+        el.viewSideBtn.className = "px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-darkui-panel text-classic-text dark:text-darkui-text shadow-sm transition-all";
+        el.viewInlineBtn.className = "px-2.5 py-1 rounded-md text-xs font-medium text-classic-muted dark:text-darkui-muted hover:text-classic-text dark:hover:text-darkui-text transition-all";
+        if (state.lastDiffRows.length) renderDiff();
+      });
+
+      el.viewInlineBtn.addEventListener("click", () => {
+        state.viewMode = "inline";
+        el.viewInlineBtn.className = "px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-darkui-panel text-classic-text dark:text-darkui-text shadow-sm transition-all";
+        el.viewSideBtn.className = "px-2.5 py-1 rounded-md text-xs font-medium text-classic-muted dark:text-darkui-muted hover:text-classic-text dark:hover:text-darkui-text transition-all";
+        if (state.lastDiffRows.length) renderDiff();
+      });
+
+      // Opsi Checkbox (auto re-compare jika hasil sudah tampil)
+      [el.optHideUnchanged, el.optTrimSpace, el.optIgnoreCase, el.optIgnoreBlank, el.optWordDiff].forEach(chk => {
+        chk.addEventListener("change", () => {
+          if (!el.diffSection.classList.contains("hidden")) runCompare(false);
+        });
+      });
+
+      // Upload File & Copy/Clear per sisi
+      document.getElementById("file-left").addEventListener("change", (e) => readLocalFile(e.target.files[0], "left"));
+      document.getElementById("file-right").addEventListener("change", (e) => readLocalFile(e.target.files[0], "right"));
+      document.getElementById("copy-left").addEventListener("click", () => copyTextToClipboard(el.inputLeft.value, "Teks asli"));
+      document.getElementById("copy-right").addEventListener("click", () => copyTextToClipboard(el.inputRight.value, "Teks diubah"));
+      document.getElementById("clear-left").addEventListener("click", () => {
+        el.inputLeft.value = "";
+        el.filenameLeft.textContent = "";
+        updateEditorMeta(el.inputLeft, el.linesLeft, el.statsLeft);
+      });
+      document.getElementById("clear-right").addEventListener("click", () => {
+        el.inputRight.value = "";
+        el.filenameRight.textContent = "";
+        updateEditorMeta(el.inputRight, el.linesRight, el.statsRight);
+      });
+
+      // Navigasi Perubahan & Ekspor
+      el.btnPrevChange.addEventListener("click", () => jumpToChange(-1));
+      el.btnNextChange.addEventListener("click", () => jumpToChange(1));
+      document.getElementById("btn-download-diff").addEventListener("click", downloadUnifiedDiff);
+      document.getElementById("btn-print-diff").addEventListener("click", () => window.print());
+
+      // Modal Pengaturan Favicon
+      document.getElementById("btn-open-settings").addEventListener("click", () => openModal("modal-settings"));
+      document.getElementById("input-favicon-file").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target.result;
+          try {
+            localStorage.setItem(STORAGE_KEYS.FAVICON, dataUrl);
+            applyFavicon(dataUrl);
+            showToast("Favicon lokal berhasil disimpan ke localStorage.", "success");
+          } catch (err) {
+            showToast("Ukuran file favicon terlalu besar untuk localStorage.", "error");
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById("btn-reset-favicon").addEventListener("click", () => {
+        localStorage.removeItem(STORAGE_KEYS.FAVICON);
+        applyFavicon(null);
+        showToast("Favicon dikembalikan ke ./favicon.ico.", "info");
+      });
+
+      // Modal Riwayat
+      document.getElementById("btn-open-history").addEventListener("click", () => {
+        renderHistoryModal();
+        openModal("modal-history");
+      });
+      document.getElementById("btn-clear-history").addEventListener("click", () => {
+        localStorage.removeItem(STORAGE_KEYS.HISTORY);
+        updateHistoryBadge();
+        renderHistoryModal();
+        showToast("Semua riwayat lokal telah dihapus.", "info");
+      });
+
+      // Modal Versi & Next Update
+      document.getElementById("header-version-btn").addEventListener("click", () => openModal("modal-version"));
+      document.getElementById("footer-version-btn").addEventListener("click", () => openModal("modal-version"));
+
+      // Tutup Modal
+      document.querySelectorAll(".close-modal").forEach(btn => btn.addEventListener("click", closeAllModals));
+      ["modal-settings", "modal-history", "modal-version"].forEach(id => {
+        document.getElementById(id).addEventListener("click", (e) => {
+          if (e.target.id === id) closeAllModals();
+        });
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeAllModals();
+      });
+    }
+
+    // Jalankan inisialisasi saat halaman siap
+    document.addEventListener("DOMContentLoaded", () => {
+      initAppVersion();
+      initTheme();
+      initFavicon();
+      setupEditorSync(el.inputLeft, el.linesLeft, el.statsLeft);
+      setupEditorSync(el.inputRight, el.linesRight, el.statsRight);
+      setupDropzone(el.dropzoneLeft, "left");
+      setupDropzone(el.dropzoneRight, "right");
+      updateHistoryBadge();
+      initEvents();
+    });
+  </script>
+</body>
+</html>
